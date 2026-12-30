@@ -1,0 +1,84 @@
+name: Build CIRTA SPORT Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Copy CIRTA SPORT studio web assets & bundle MediaPipe locally into Android APK
+        run: |
+          mkdir -p android/app/src/main/assets/lib/mediapipe/wasm
+          mkdir -p android/app/src/main/assets/lib/mediapipe/models
+          cp index.html app.js styles.css android/app/src/main/assets/
+          cp -r assets android/app/src/main/assets/
+
+          echo "Downloading official MediaPipe Tasks Vision WASM bundle..."
+          MP_BASE="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18"
+          curl -fsSL "$MP_BASE/vision_bundle.mjs" -o android/app/src/main/assets/lib/mediapipe/vision_bundle.mjs
+          curl -fsSL "$MP_BASE/wasm/vision_wasm_internal.js" -o android/app/src/main/assets/lib/mediapipe/wasm/vision_wasm_internal.js
+          curl -fsSL "$MP_BASE/wasm/vision_wasm_internal.wasm" -o android/app/src/main/assets/lib/mediapipe/wasm/vision_wasm_internal.wasm
+          curl -fsSL "$MP_BASE/wasm/vision_wasm_nosimd_internal.js" -o android/app/src/main/assets/lib/mediapipe/wasm/vision_wasm_nosimd_internal.js
+          curl -fsSL "$MP_BASE/wasm/vision_wasm_nosimd_internal.wasm" -o android/app/src/main/assets/lib/mediapipe/wasm/vision_wasm_nosimd_internal.wasm
+
+          echo "Downloading official MediaPipe Segmentation TFLite models..."
+          curl -fsSL "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite" \
+            -o android/app/src/main/assets/lib/mediapipe/models/selfie_multiclass_256x256.tflite
+          curl -fsSL "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite" \
+            -o android/app/src/main/assets/lib/mediapipe/models/selfie_segmenter.tflite
+
+          ls -lh android/app/src/main/assets/lib/mediapipe/models android/app/src/main/assets/lib/mediapipe/wasm
+
+      - name: Build Debug APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Prepare APK artifact
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk CIRTA-SPORT-Studio-v1.0.apk
+          ls -lh CIRTA-SPORT-Studio-v1.0.apk
+
+      - name: Upload APK Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CIRTA-SPORT-Studio-APK
+          path: CIRTA-SPORT-Studio-v1.0.apk
+
+      - name: Publish GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: "CIRTA SPORT Studio v1.0 (Android APK)"
+          body: |
+            ## استوديو التقديم الرياضي CIRTA SPORT (تطبيق أندرويد)
+            من إعداد **زروقي عبد الرزاق** — يعمل محليًا بالكامل على هاتفك:
+            - عزل الخلفية محليًا عبر MediaPipe (بدون رفع أي فيديو)
+            - 34 خلفية استوديو وملاعب (ريال مدريد، شباب قسنطينة CSC، مولودية قسنطينة MOC)
+            - خلفية فيديو مباريات للتعليق والريأكشن + كتابة تلقائية بخط أميري ملكي
+            - 28 هوك رياضي متحرك بمؤثرات صوتية + فلاتر سينمائية + ملقّن نصي ذكي
+            - لوحة نتيجة + شريط أخبار + بطاقة المقدم + موسيقى Auto-Ducking + مقاس 9:16 و16:9
+
+            **طريقة التثبيت:** حمّل ملف `CIRTA-SPORT-Studio-v1.0.apk` أدناه وثبّته على هاتفك الأندرويد.
+          files: CIRTA-SPORT-Studio-v1.0.apk
+          make_latest: true

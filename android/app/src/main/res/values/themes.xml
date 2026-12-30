@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.CirtaSportStudio" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@color/cirta_bg</item>
+        <item name="android:navigationBarColor">@color/cirta_bg</item>
+        <item name="android:windowBackground">@color/cirta_bg</item>
+    </style>
+</resources>

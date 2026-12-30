@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>استوديو التقديم الرياضي 9:16 — بث احترافي محلي</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="./assets/cirta_logo_badge.png" alt="CIRTA SPORT" class="brand-logo-img" />
+      <div>
+        <h1>CIRTA SPORT — سيرتا سبور</h1>
+        <small>استوديو التقديم الرياضي (9:16 ريلز • 16:9 يوتيوب) • من إعداد زروقي عبد الرزاق</small>
+      </div>
+    </div>
+    <div class="status-group">
+      <div class="seg-toggle aspect-toggle" id="aspectRatioToggle" style="margin:0;">
+        <button type="button" data-ratio="9:16" class="active">📱 عمودي 9:16</button>
+        <button type="button" data-ratio="16:9">📺 يوتيوب 16:9</button>
+      </div>
+      <span class="badge local">🔒 المعالجة محلية 100%</span>
+      <span id="modelBadge" class="badge loading">⏳ جاري تجهيز MediaPipe...</span>
+      <span id="ffmpegBadge" class="badge">FFmpeg: —</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Live 9:16 Preview Column -->
+    <section class="stage-col">
+      <div class="canvas-frame" id="canvasFrame" title="اسحب لتحريك موضع المقدم مباشرة">
+        <canvas id="outputCanvas" width="1080" height="1920"></canvas>
+        <div class="canvas-overlay-info">
+          <span class="pill-mini" id="resBadge">1080×1920 • 9:16</span>
+          <span class="pill-mini" id="fpsBadge">جاهز</span>
+          <span class="pill-mini caption-live" id="captionMicBadge" style="display:none;">🎤 يستمع</span>
+          <span class="pill-mini rec" id="recBadge" style="display:none;">● 00:00</span>
+        </div>
+        <div id="captionPreviewOverlay" class="caption-preview-overlay" style="display:none;"></div>
+        <div id="teleprompterOverlay" class="teleprompter-overlay" style="display:none;" aria-hidden="true">
+          <div class="tp-header-tag">
+            <span>📜 الملقّن النصي (لا يظهر في الفيديو)</span>
+            <span id="tpLiveStatus">متوقف</span>
+          </div>
+          <div class="tp-guide-bar"></div>
+          <div class="tp-viewport" id="tpViewport">
+            <div class="tp-content" id="tpContent"></div>
+          </div>
+        </div>
+        <div id="emptyHint" class="empty-hint">
+          <h3>اختر مصدر الفيديو لبدء البث</h3>
+          <p>شغّل كاميرا الحاسوب مباشرة أو ارفع فيديو عموديًا من هاتفك لتظهر فورًا داخل الاستوديو الرياضي.</p>
+        </div>
+      </div>
+
+      <!-- Video playback controls (shown when uploaded video is active) -->
+      <div id="videoScrubber" class="video-scrubber">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <div style="display:flex; gap:6px;">
+            <button id="playPauseBtn" class="btn btn-sm">▶ تشغيل</button>
+            <button id="restartVidBtn" class="btn btn-sm">↺ إعادة</button>
+          </div>
+          <span id="vidTimeLabel" style="font-size:0.78rem; color:var(--muted); direction:ltr;">00:00 / 00:00</span>
+        </div>
+        <input id="seekSlider" type="range" min="0" max="1000" value="0" />
+        <button type="button" id="autoExportBtn" class="btn btn-success btn-sm" style="width:100%; margin-top:2px;">⚡ تصدير الفيديو المرفوع بالكامل تلقائيًا (1080×1920 MP4)</button>
+        <div id="autoExportProgress" class="auto-export-progress" style="display:none;">
+          <div class="auto-export-head">
+            <span id="autoExportLabel">⏳ جاري التصدير التلقائي... 0%</span>
+            <button type="button" id="cancelAutoExportBtn" class="btn btn-sm" style="padding:2px 8px; font-size:0.7rem;">إلغاء</button>
+          </div>
+          <div class="audio-meter" style="margin-top:4px;"><div id="autoExportBar" class="audio-meter-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- Record & Export Actions -->
+      <div class="action-bar">
+        <div class="btn-row">
+          <button id="recordBtn" class="btn btn-record" disabled>⏺ بدء التسجيل مع الصوت (MP4)</button>
+          <button id="quickHookBtn" class="btn" title="إطلاق الهوك المتحرك الآن فوق الفيديو">⚡ تشغيل الهوك</button>
+          <button id="quickCaptionBtn" class="btn" title="تفعيل أو تعطيل ظهور الكتابة داخل الفيديو">💬 الكتابة: معطّلة</button>
+          <button id="snapshotBtn" class="btn" title="حفظ صورة من المعاينة">📸 لقطة</button>
+        </div>
+        <div class="btn-row quick-fx-bar">
+          <button type="button" id="fxPunchBtn" class="btn btn-sm" title="نبضة زوم سريعة أثناء الحديث أو الأهداف">🔍 نبضة زوم</button>
+          <button type="button" id="fxShakeBtn" class="btn btn-sm" title="اهتزاز حماسي للكاميرا عند اللقطات القوية">💥 اهتزاز</button>
+          <button type="button" id="fxFlashBtn" class="btn btn-sm" title="وميض فلاش انتقال رياضي">✨ فلاش</button>
+          <button type="button" id="fxSlowZoomBtn" class="btn btn-sm" title="تفعيل زوم درامي تدريجي بطيء">🎥 زوم بطيء</button>
+        </div>
+        <div class="btn-row quick-tp-bar">
+          <button type="button" id="quickTpToggleBtn" class="btn btn-sm" style="flex:1.3;" title="إظهار أو إخفاء الملقّن النصي فوق الشاشة">📜 الملقّن: مخفي</button>
+          <button type="button" id="quickTpPlayBtn" class="btn btn-sm" disabled title="تشغيل أو إيقاف تمرير النص">▶ تمرير</button>
+          <button type="button" id="quickTpResetBtn" class="btn btn-sm" disabled title="إعادة النص للبداية">↺ بداية</button>
+        </div>
+        <p class="helper-note" style="text-align:center;">
+          يمكنك <strong>سحب صورتك مباشرة</strong> داخل الشاشة لتعديل مكان وقوفك في الاستوديو. التصدير بدقة <strong>1080×1920</strong> مع الصوت.
+        </p>
+      </div>
+
+      <!-- Export Result Box -->
+      <div id="exportBox" class="export-box">
+        <strong id="exportTitle" style="font-size:0.9rem; color:#6ee7b7;">✅ اكتمل التسجيل</strong>
+        <span id="exportStatus" class="export-status">جاهز للتصدير.</span>
+        <div class="btn-row">
+          <a id="downloadLink" class="btn btn-success" download="sports_studio_1080x1920.mp4">⬇ تنزيل الفيديو 1080×1920 MP4</a>
+          <button id="discardExportBtn" class="btn btn-sm">مسح</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Controls Column -->
+    <section class="controls-col">
+      <!-- 0. 1-Click Club Studio Presets & Auto-Save -->
+      <div class="panel-card span-all presets-card">
+        <h2>
+          <span>⚡ قوالب الاستوديو الجاهزة بنقرة واحدة</span>
+          <span id="autoSaveBadge" class="badge local">💾 الحفظ التلقائي مفعّل</span>
+        </h2>
+        <div class="studio-presets-grid" id="studioPresetsGrid">
+          <button type="button" class="preset-btn preset-madrid" data-spreset="madrid">👑 قالب ريال مدريد</button>
+          <button type="button" class="preset-btn preset-csc" data-spreset="csc">💚 قالب قسنطينة CSC</button>
+          <button type="button" class="preset-btn preset-moc" data-spreset="moc">💙 قالب الموك MOC</button>
+          <button type="button" class="preset-btn preset-cirta" data-spreset="cirta">🔴 قالب سيرتا الرسمي</button>
+          <button type="button" class="preset-btn preset-react" data-spreset="reaction">🎬 قالب ريأكشن مباريات</button>
+        </div>
+        <div class="btn-row" style="margin-top:10px;">
+          <button type="button" id="saveCustomPresetBtn" class="btn btn-sm">💾 حفظ ضبطي الحالي كقالبي الخاص</button>
+          <button type="button" id="loadCustomPresetBtn" class="btn btn-sm" disabled>⭐ تفعيل قالبي الخاص</button>
+          <button type="button" id="resetAllSettingsBtn" class="btn btn-sm">↺ إعادة ضبط المصنع</button>
+        </div>
+      </div>
+
+      <!-- 1. Video Sources -->
+      <div class="panel-card">
+        <h2>🎥 1. مصدر الفيديو</h2>
+        <div class="seg-toggle">
+          <button id="srcCamTab" class="active">📷 الكاميرا</button>
+          <button id="srcFileTab">📁 رفع فيديو من الهاتف</button>
+        </div>
+
+        <div id="camPanel">
+          <div class="btn-row">
+            <button id="startCamBtn" class="btn btn-primary" style="flex:1;">تشغيل الكاميرا مع الصوت</button>
+            <button id="stopCamBtn" class="btn" disabled>إيقاف</button>
+          </div>
+          <label class="check-row">
+            <input id="mirrorCheck" type="checkbox" checked />
+            <span>عكس الصورة أفقيًا (وضع المرآة)</span>
+          </label>
+          <label class="check-row">
+            <input id="micCheck" type="checkbox" checked />
+            <span>تفعيل الميكروفون أثناء التسجيل</span>
+          </label>
+        </div>
+
+        <div id="filePanel" style="display:none;">
+          <label class="file-label">
+            <span>📲 اختر فيديو عمودي من جهازك (MP4 / MOV / WebM)</span>
+            <input id="videoFileInput" type="file" accept="video/*" />
+          </label>
+          <p id="videoFileInfo" class="helper-note">يُقرأ الفيديو مباشرة داخل جهازك ولا يُرفع إلى أي خادم خارجي.</p>
+        </div>
+      </div>
+
+      <!-- 2. Background Source -->
+      <div class="panel-card">
+        <h2>🏟️ 2. خلفيات استوديو CIRTA SPORT</h2>
+        <div class="seg-toggle bg-mode-tabs">
+          <button id="bgGalleryTab" class="active">🏟️ جاهزة (34)</button>
+          <button id="bgVideoTab">🎬 فيديو مباريات</button>
+          <button id="bgImageTab">🖼️ صورتي</button>
+          <button id="bgStudioTab">✨ كود</button>
+        </div>
+
+        <div id="bgGalleryPanel">
+          <div id="bgCatChips" class="seg-toggle bg-cat-chips" style="margin-bottom:8px;">
+            <button data-bgcat="all" class="active">الكل (34)</button>
+            <button data-bgcat="moc">💙 الموك MOC (6)</button>
+            <button data-bgcat="csc">💚 قسنطينة CSC (6)</button>
+            <button data-bgcat="madrid">👑 ريال مدريد (6)</button>
+            <button data-bgcat="home">منزل (4)</button>
+            <button data-bgcat="arena">ملاعب (5)</button>
+            <button data-bgcat="studio">استوديو (7)</button>
+          </div>
+          <div id="bgGallery" class="bg-gallery"></div>
+          <p class="helper-note" style="margin-top:8px;">انقر على أي خلفية لاختيارها فورًا داخل الفيديو.</p>
+        </div>
+
+        <div id="bgVideoPanel" style="display:none;">
+          <label class="file-label">
+            <span>⚽ رفع فيديو مباريات أو لقطات رياضية للخلفية (MP4 / MOV / WebM)</span>
+            <input id="bgVideoInput" type="file" accept="video/*" />
+          </label>
+          <p id="bgVideoInfo" class="helper-note">ارفع مقطع مباراة أو مهارات رياضية ليعمل في الخلفية بينما تظهر أنت معزول الخلفية للتعليق عليه.</p>
+
+          <div id="bgVideoControls" class="bg-vid-controls" style="display:none;">
+            <div class="btn-row" style="margin-top:8px; align-items:center;">
+              <button type="button" id="bgVidPlayBtn" class="btn btn-sm btn-primary">⏸ إيقاف</button>
+              <button type="button" id="bgVidRestartBtn" class="btn btn-sm">↺ إعادة</button>
+              <select id="bgVidSpeedSelect" class="styled-select" style="width:auto; flex:1; padding:6px 8px;" title="سرعة تشغيل لقطات المباراة">
+                <option value="0.5">0.5× بطيء للتحليل</option>
+                <option value="0.75">0.75× أبطأ</option>
+                <option value="1" selected>1× سرعة عادية</option>
+                <option value="1.25">1.25× سريع</option>
+                <option value="1.5">1.5× أسرع</option>
+              </select>
+              <span id="bgVidTimeLabel" class="val" style="font-size:0.74rem; color:var(--muted); direction:ltr;">00:00 / 00:00</span>
+            </div>
+            <input id="bgVidSeekSlider" type="range" min="0" max="1000" value="0" style="margin-top:8px;" />
+
+            <div class="control" style="margin-top:10px;">
+              <label>طريقة عرض فيديو المباريات (تجنب قص الملعب)</label>
+              <select id="bgVidFitSelect" class="styled-select">
+                <option value="cinema">🎬 شاشة كاملة 16:9 + خلفية مموهة (الأفضل للمباريات)</option>
+                <option value="top_screen">📺 شاشة تحليل علوية داخل استوديو</option>
+                <option value="cover">📱 ملء الشاشة بالكامل 9:16</option>
+              </select>
+            </div>
+
+            <div class="control" id="bgVidYControl">
+              <label>موضع شاشة المباراة عموديًا <span class="val" id="valBgVidY">28%</span></label>
+              <input id="bgVidYSlider" type="range" min="12" max="55" step="1" value="28" />
+            </div>
+
+            <div class="control">
+              <label>تعتيم خلفية الفيديو لإبرازك <span class="val" id="valBgVidDim">12%</span></label>
+              <input id="bgVidDimSlider" type="range" min="0" max="65" step="1" value="12" />
+            </div>
+
+            <label class="check-row">
+              <input id="bgVidLoopCheck" type="checkbox" checked />
+              <span>تكرار اللقطات تلقائيًا أثناء التعليق</span>
+            </label>
+            <label class="check-row">
+              <input id="bgVidSyncCheck" type="checkbox" checked />
+              <span>مزامنة التشغيل مع فيديو المقدم والتسجيل تلقائيًا</span>
+            </label>
+            <label class="check-row">
+              <input id="bgVidAudioCheck" type="checkbox" />
+              <span>دمج صوت لقطات المباراة (أجواء الملعب) في الفيديو</span>
+            </label>
+
+            <div class="control" id="bgVidVolControl" style="margin-top:8px; display:none;">
+              <label>مستوى صوت لقطات المباراة <span class="val" id="valBgVidVol">25%</span></label>
+              <input id="bgVidVolSlider" type="range" min="0" max="100" step="5" value="25" />
+              <p class="helper-note">عند استخدام الكاميرا، يُنصح بارتداء سماعات الرأس حتى لا يتكرر صوت المباراة في الميكروفون.</p>
+            </div>
+
+            <div class="btn-row" style="margin-top:8px;">
+              <button type="button" id="clearBgVidBtn" class="btn btn-sm" style="flex:1;">إزالة فيديو الخلفية</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="bgStudioInfo" style="display:none;">
+          <p class="helper-note">استوديو رياضي مرسوم بالكود بدقة 1080×1920 يتغير لونه وتوهجه فورًا من قسم الإضاءة.</p>
+        </div>
+
+        <div id="bgImagePanel" style="display:none;">
+          <label class="file-label">
+            <span>🖼️ رفع صورة خلفية من اختياري</span>
+            <input id="bgImageInput" type="file" accept="image/*" />
+          </label>
+          <div class="btn-row" style="margin-top:8px;">
+            <button id="clearBgBtn" class="btn btn-sm" style="flex:1;">العودة لمعرض خلفيات الاستوديو</button>
+          </div>
+          <p id="bgFileInfo" class="helper-note">تُضبط الصورة تلقائيًا لتغطية مقاس 9:16.</p>
+        </div>
+
+        <div class="control" style="margin-top:12px;">
+          <label>تمويه الخلفية (عمق المجال لإبراز المقدم) <span class="val" id="valBlur">2 px</span></label>
+          <input id="blurSlider" type="range" min="0" max="24" step="1" value="2" />
+        </div>
+      </div>
+
+      <!-- 2b. Channel Logo Overlay (Watermark Bug) -->
+      <div class="panel-card">
+        <h2>🏷️ شعار القناة داخل الفيديو</h2>
+        <label class="check-row" style="margin-top:0; margin-bottom:10px;">
+          <input id="showLogoCheck" type="checkbox" checked />
+          <span>إظهار شعار <strong>CIRTA SPORT</strong> على الفيديو المصدّر</span>
+        </label>
+        <div class="seg-toggle">
+          <button id="logoBadgeBtn" class="active">⭕ الشعار الدائري</button>
+          <button id="logoWordBtn">✨ الشعار النصي</button>
+        </div>
+        <div class="control">
+          <label>مكان الشعار</label>
+          <select id="logoPosSelect" style="width:100%; padding:8px 10px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--text); font-family:inherit; font-size:0.84rem;">
+            <option value="tr">أعلى اليمين (موصى به للبث)</option>
+            <option value="tl">أعلى اليسار</option>
+            <option value="br">أسفل اليمين</option>
+            <option value="bl">أسفل اليسار</option>
+          </select>
+        </div>
+        <div class="control">
+          <label>حجم الشعار <span class="val" id="valLogoSize">165 px</span></label>
+          <input id="logoSizeSlider" type="range" min="80" max="320" step="5" value="165" />
+        </div>
+        <div class="control">
+          <label>شفافية الشعار <span class="val" id="valLogoAlpha">95%</span></label>
+          <input id="logoAlphaSlider" type="range" min="25" max="100" step="5" value="95" />
+        </div>
+      </div>
+
+      <!-- 3. Lighting & Broadcast Mood -->
+      <div class="panel-card">
+        <h2>💡 3. إضاءة الاستوديو والموازنة اللونية</h2>
+        <div class="control">
+          <label>لون الإضاءة الأساسية والنيون <span class="val" id="valColor">#38bdf8</span></label>
+          <div class="color-row">
+            <input id="lightColor" type="color" value="#38bdf8" />
+            <button class="swatch" data-color="#38bdf8" style="background:#38bdf8;" title="أزرق البث الرياضي"></button>
+            <button class="swatch" data-color="#f97316" style="background:#f97316;" title="برتقالي كهرماني"></button>
+            <button class="swatch" data-color="#10b981" style="background:#10b981;" title="أخضر ملاعب"></button>
+            <button class="swatch" data-color="#ef4444" style="background:#ef4444;" title="أحمر المباريات الكبرى"></button>
+            <button class="swatch" data-color="#facc15" style="background:#facc15;" title="ذهبي البطولات"></button>
+          </div>
+        </div>
+
+        <div class="control">
+          <label>شدة التوهج والإضاءة (Glow) <span class="val" id="valGlow">100%</span></label>
+          <input id="glowSlider" type="range" min="0" max="200" step="5" value="100" />
+        </div>
+
+        <div class="control">
+          <label>موازنة لون الاستوديو على المقدم <span class="val" id="valTint">16%</span></label>
+          <input id="tintSlider" type="range" min="0" max="55" step="1" value="16" />
+        </div>
+      </div>
+
+      <!-- 4. Presenter Size & Position -->
+      <div class="panel-card">
+        <h2>🎙️ 4. حجم وموضع المقدم <button id="resetPosBtn" class="btn btn-sm">↺ ضبط</button></h2>
+        <div class="preset-pos-row" id="presenterPosPresets">
+          <button type="button" class="btn btn-sm" data-pospreset="full" title="الظهور بالحجم الكامل في الوسط">🧍 كامل</button>
+          <button type="button" class="btn btn-sm" data-pospreset="react_center" title="أسفل الوسط للتعليق على لقطات المباراة">🎬 ريأكشن وسط</button>
+          <button type="button" class="btn btn-sm" data-pospreset="react_right" title="أسفل اليمين للتعليق على المباريات">↘ أسفل يمين</button>
+          <button type="button" class="btn btn-sm" data-pospreset="react_left" title="أسفل اليسار للتعليق على المباريات">↙ أسفل يسار</button>
+        </div>
+        <div class="control">
+          <label>حجم المقدم <span class="val" id="valScale">100%</span></label>
+          <input id="scaleSlider" type="range" min="50" max="170" step="1" value="100" />
+        </div>
+        <div class="control">
+          <label>الإزاحة الأفقية (يمين / يسار) <span class="val" id="valPosX">0 px</span></label>
+          <input id="posXSlider" type="range" min="-420" max="420" step="2" value="0" />
+        </div>
+        <div class="control">
+          <label>الإزاحة العمودية (أعلى / أسفل) <span class="val" id="valPosY">0 px</span></label>
+          <input id="posYSlider" type="range" min="-500" max="500" step="2" value="0" />
+        </div>
+      </div>
+
+      <!-- 5. MediaPipe Segmentation Tuning -->
+      <div class="panel-card span-all">
+        <h2>🧠 5. دقة العزل (الرأس واللحية • اليدان • المايك والأدوات)</h2>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+          <div class="control">
+            <label>نموذج MediaPipe</label>
+            <select id="modelSelect" style="width:100%; padding:8px 10px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--text); font-family:inherit; font-size:0.84rem;">
+              <option value="multiclass">دقة عالية — الأفضل للحية واليدين والمايك (Multiclass)</option>
+              <option value="fast">سريع جدًا — للحاسوب الأبطأ (Selfie Segmenter)</option>
+            </select>
+            <p class="helper-note">نموذج Multiclass يعزل الوجه والشعر/اللحية والملابس والمايك أو الأغراض بوضوح عالٍ.</p>
+          </div>
+
+          <div class="control">
+            <label>حساسية العزل (Threshold) <span class="val" id="valThresh">0.42</span></label>
+            <input id="threshSlider" type="range" min="0.15" max="0.80" step="0.01" value="0.42" />
+            <p class="helper-note">اخفضها قليلًا لإبقاء أطراف المايك أو اليد أو النظارة واضحة تمامًا.</p>
+          </div>
+
+          <div class="control">
+            <label>تنعيم الحواف (Edge Feather) <span class="val" id="valFeather">3.5 px</span></label>
+            <input id="featherSlider" type="range" min="0" max="12" step="0.5" value="3.5" />
+          </div>
+
+          <div class="control">
+            <label>تقليل الارتعاش (Anti-Flicker) <span class="val" id="valSmooth">65%</span></label>
+            <input id="smoothSlider" type="range" min="0" max="92" step="1" value="65" />
+            <p class="helper-note">يثبت حواف الكتفين والرأس دون ضبابية عند حركة اليدين أثناء التحليل الرياضي.</p>
+          </div>
+        </div>
+        <label class="check-row">
+          <input id="keepObjectsCheck" type="checkbox" checked />
+          <span>حماية المايك والأدوات التي أمسكها (هاتف، لوحة تكتيك، قلم)</span>
+        </label>
+      </div>
+
+      <!-- 6. Studio Audio Enhancement & Noise Cancellation -->
+      <div class="panel-card span-all">
+        <h2>🎙️ 6. تحسين الصوت وحذف الضوضاء (جودة بث إذاعي)</h2>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap:12px;">
+          <div>
+            <label class="check-row" style="margin-top:0;">
+              <input id="denoiseCheck" type="checkbox" checked />
+              <span><strong>حذف الضوضاء الذكي</strong> (المروحة، الهسيس، ضجيج الغرفة)</span>
+            </label>
+            <label class="check-row">
+              <input id="enhanceVoiceCheck" type="checkbox" checked />
+              <span><strong>تحسين صوت المقدم</strong> (وضوح + دفء + موازنة تلقائية -14 LUFS)</span>
+            </label>
+            <p class="helper-note">يُطبَّق مباشرًا أثناء التسجيل، ويُعاد تنقية الصوت باحترافية عبر <strong>FFmpeg FFT Denoiser</strong> عند تصدير MP4 محليًا.</p>
+          </div>
+
+          <div class="control">
+            <label>قوة عزل الضوضاء <span class="val" id="valDenoise">75%</span></label>
+            <input id="denoiseSlider" type="range" min="0" max="100" step="5" value="75" />
+            <p class="helper-note">مستوى 60%–80% ممتاز لمعظم الغرف دون تشويه نبرة الصوت.</p>
+          </div>
+
+          <div class="control">
+            <label>تعزيز مستوى الصوت <span class="val" id="valBoost">115%</span></label>
+            <input id="boostSlider" type="range" min="80" max="200" step="5" value="115" />
+            <label style="margin-top:8px; font-size:0.78rem; color:var(--muted);">مقياس الصوت المباشر <span class="val" id="audioPeakLabel">صامت</span></label>
+            <div class="audio-meter"><div id="audioMeterBar" class="audio-meter-fill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7. Live Speech-to-Text Captions (Optional in Video) -->
+      <div class="panel-card span-all">
+        <h2>
+          <span>💬 7. ظهور الكتابة تلقائيًا عند التحدث (اختياري)</span>
+          <span id="captionStatusBadge" class="badge">معطّل</span>
+        </h2>
+
+        <div class="seg-toggle" id="captionModeToggle">
+          <button type="button" data-capmode="off" class="active">🚫 بدون كتابة</button>
+          <button type="button" data-capmode="video">🎬 تضمين الكتابة في الفيديو</button>
+          <button type="button" data-capmode="preview">👁️ معاينة فقط (بدون حفظ في الفيديو)</button>
+        </div>
+
+        <div class="caption-controls-grid">
+          <div class="control">
+            <label>لغة التحدث</label>
+            <select id="captionLangSelect" class="styled-select">
+              <option value="ar-DZ">العربية (الجزائر)</option>
+              <option value="ar-SA">العربية الفصحى</option>
+              <option value="ar-EG">العربية (مصر)</option>
+              <option value="ar-MA">العربية (المغرب)</option>
+              <option value="fr-FR">الفرنسية (Français)</option>
+              <option value="en-US">الإنجليزية (English)</option>
+            </select>
+          </div>
+
+          <div class="control">
+            <label>نوع الخط للكتابة</label>
+            <select id="captionFontSelect" class="styled-select">
+              <option value="amiri" selected>🖋️ خط أميري محترف (Amiri)</option>
+              <option value="modern">⚡ خط عصري رياضي (Sans)</option>
+            </select>
+          </div>
+
+          <div class="control">
+            <label>شكل وتصميم الكتابة</label>
+            <select id="captionStyleSelect" class="styled-select">
+              <option value="amiri_royal" selected>👑 تنسيق أميري ملكي فاخر (مزخرف)</option>
+              <option value="reels">🔥 ريلز / تيك توك (تمييز الكلمة النشطة)</option>
+              <option value="broadcast">📺 شريط بث CIRTA SPORT</option>
+              <option value="box">⬛ خلفية داكنة مريحة</option>
+              <option value="clean">✨ نص أبيض نقي بظل قوي</option>
+            </select>
+          </div>
+
+          <div class="control">
+            <label>حجم الخط <span class="val" id="valCapSize">56 px</span></label>
+            <input id="capSizeSlider" type="range" min="36" max="84" step="2" value="56" />
+          </div>
+
+          <div class="control">
+            <label>ارتفاع الكتابة في الشاشة <span class="val" id="valCapY">75%</span></label>
+            <input id="capYSlider" type="range" min="15" max="88" step="1" value="75" />
+          </div>
+
+          <div class="control">
+            <label>لون التمييز / الشريط <span class="val" id="valCapColor">#facc15</span></label>
+            <div class="color-row">
+              <input id="capColorInput" type="color" value="#facc15" />
+              <button type="button" class="swatch cap-swatch" data-capcolor="#facc15" style="background:#facc15;" title="أصفر رياضي"></button>
+              <button type="button" class="swatch cap-swatch" data-capcolor="#e11d48" style="background:#e11d48;" title="أحمر سيرتا"></button>
+              <button type="button" class="swatch cap-swatch" data-capcolor="#38bdf8" style="background:#38bdf8;" title="أزرق بث"></button>
+              <button type="button" class="swatch cap-swatch" data-capcolor="#10b981" style="background:#10b981;" title="أخضر ملاعب"></button>
+              <button type="button" class="swatch cap-swatch" data-capcolor="#ffffff" style="background:#ffffff;" title="أبيض"></button>
+            </div>
+          </div>
+
+          <div class="control">
+            <label>إخفاء الكتابة بعد الصمت <span class="val" id="valCapHold">3.5 ث</span></label>
+            <input id="capHoldSlider" type="range" min="1.5" max="8" step="0.5" value="3.5" />
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:10px;">
+          <button type="button" id="toggleListenBtn" class="btn btn-primary">🎤 بدء الاستماع لصوتي الآن</button>
+          <button type="button" id="extractVideoCapBtn" class="btn" style="display:none;">✨ استخراج الكتابة من الفيديو المرفوع</button>
+          <button type="button" id="testCaptionBtn" class="btn btn-sm">🧪 نص تجريبي</button>
+          <button type="button" id="clearCaptionBtn" class="btn btn-sm">مسح النص</button>
+        </div>
+
+        <div class="control" style="margin-top:10px;">
+          <label>النص الظاهر حاليًا (يمكنك التعديل يدويًا أو تجربة الكتابة)</label>
+          <input id="captionLiveInput" type="text" class="caption-text-input" placeholder="تحدث في الميكروفون ليظهر كلامك هنا تلقائيًا..." />
+        </div>
+
+        <p id="captionHelperNote" class="helper-note">
+          اختر <strong>«تضمين الكتابة في الفيديو»</strong> ليظهر كلامك تلقائيًا داخل الفيديو المصدّر، أو <strong>«بدون كتابة»</strong> لتسجيل فيديو نظيف بدون نصوص. (يتطلب متصفح Chrome أو Edge للتعرّف الفوري على الصوت).
+        </p>
+      </div>
+
+      <!-- 8. Viral Sports Hooks (Animated Intro Banners + Script Library + SFX) -->
+      <div class="panel-card span-all">
+        <h2>
+          <span>⚡ 8. مكتبة الهوك الرياضي (أول 3 ثوانٍ لجذب المشاهدين)</span>
+          <span id="hookStatusBadge" class="badge">اختياري • غير مفعّل</span>
+        </h2>
+
+        <div class="seg-toggle" id="hookModeToggle">
+          <button type="button" data-hookmode="off" class="active">🚫 بدون هوك</button>
+          <button type="button" data-hookmode="auto">🎬 تلقائي عند بدء التسجيل</button>
+          <button type="button" data-hookmode="pinned">📌 ثابت طوال الفيديو</button>
+        </div>
+
+        <div id="hookCatChips" class="seg-toggle bg-cat-chips" style="margin-bottom:8px;">
+          <button type="button" data-hookcat="all" class="active">الكل (28)</button>
+          <button type="button" data-hookcat="general">⚽ عام وتحليل (7)</button>
+          <button type="button" data-hookcat="madrid">👑 ريال مدريد (7)</button>
+          <button type="button" data-hookcat="csc">💚 قسنطينة CSC (7)</button>
+          <button type="button" data-hookcat="moc">💙 الموك MOC (7)</button>
+        </div>
+
+        <div id="hookLibraryList" class="hook-library"></div>
+
+        <div class="hook-editor-grid" style="margin-top:12px;">
+          <div class="control">
+            <label>الشارة العلوية (Badge)</label>
+            <input id="hookBadgeInput" type="text" class="caption-text-input" value="🚨 عاجل • CIRTA SPORT" placeholder="مثال: 🚨 عاجل / 👑 ريال مدريد / 💚 أخبار CSC" />
+          </div>
+          <div class="control">
+            <label>نص الهوك الذي يظهر في الفيديو (قابل للتعديل)</label>
+            <input id="hookTextInput" type="text" class="caption-text-input" value="🚨 خبر عاجل يهزّ عالم كرة القدم اليوم!" placeholder="اكتب جملة الهوك القوية هنا..." />
+          </div>
+        </div>
+
+        <div class="caption-controls-grid" style="margin-top:8px;">
+          <div class="control">
+            <label>نوع خط الهوك</label>
+            <select id="hookFontSelect" class="styled-select">
+              <option value="amiri" selected>🖋️ خط أميري محترف (Amiri)</option>
+              <option value="modern">⚡ خط عصري رياضي (Sans)</option>
+            </select>
+          </div>
+
+          <div class="control">
+            <label>تصميم الهوك البصري</label>
+            <select id="hookStyleSelect" class="styled-select">
+              <option value="amiri_royal" selected>👑 لوحة أميري ملكية فاخرة (مزخرفة)</option>
+              <option value="breaking">🚨 شريط عاجل رياضي (Breaking News)</option>
+              <option value="viral_pop">🔥 بطاقة ريلز نارية (Pop-In)</option>
+              <option value="club_banner">🏆 لافتة أندية فاخرة (Glass Banner)</option>
+              <option value="question">❓ بطاقة سؤال وتفاعل للجمهور</option>
+            </select>
+          </div>
+
+          <div class="control">
+            <label>المؤثر الصوتي مع ظهور الهوك</label>
+            <select id="hookSfxSelect" class="styled-select">
+              <option value="boom">💥 ضربة سينمائية (Impact Boom)</option>
+              <option value="breaking">📡 إنذار خبر عاجل (Breaking Alert)</option>
+              <option value="whistle">📢 صفارة حكم رياضية (Whistle)</option>
+              <option value="whoosh">⚡ سحبة انتقال سريعة (Whoosh)</option>
+              <option value="none">🔇 بدون مؤثر صوتي</option>
+            </select>
+          </div>
+
+          <div class="control">
+            <label>مدة بقاء الهوك <span class="val" id="valHookDur">4.0 ث</span></label>
+            <input id="hookDurSlider" type="range" min="2" max="10" step="0.5" value="4" />
+          </div>
+
+          <div class="control">
+            <label>ارتفاع الهوك في الشاشة <span class="val" id="valHookY">21%</span></label>
+            <input id="hookYSlider" type="range" min="10" max="75" step="1" value="21" />
+          </div>
+
+          <div class="control">
+            <label>حجم خط الهوك <span class="val" id="valHookSize">54 px</span></label>
+            <input id="hookSizeSlider" type="range" min="36" max="76" step="2" value="54" />
+          </div>
+
+          <div class="control">
+            <label>لون هوية الهوك <span class="val" id="valHookColor">#e11d48</span></label>
+            <div class="color-row">
+              <input id="hookColorInput" type="color" value="#e11d48" />
+              <button type="button" class="swatch hook-swatch" data-hookcolor="#e11d48" style="background:#e11d48;" title="أحمر سيرتا / عاجل"></button>
+              <button type="button" class="swatch hook-swatch" data-hookcolor="#facc15" style="background:#facc15;" title="ذهبي ريال مدريد"></button>
+              <button type="button" class="swatch hook-swatch" data-hookcolor="#10b981" style="background:#10b981;" title="أخضر شباب قسنطينة CSC"></button>
+              <button type="button" class="swatch hook-swatch" data-hookcolor="#38bdf8" style="background:#38bdf8;" title="أزرق مولودية قسنطينة MOC"></button>
+              <button type="button" class="swatch hook-swatch" data-hookcolor="#f97316" style="background:#f97316;" title="برتقالي ناري"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:10px;">
+          <button type="button" id="previewHookBtn" class="btn btn-primary">⚡ معاينة وتشغيل الهوك الآن</button>
+          <button type="button" id="randomHookBtn" class="btn">🎲 اقتراح هوك عشوائي</button>
+          <button type="button" id="hideHookNowBtn" class="btn btn-sm">إخفاء الهوك</button>
+        </div>
+
+        <p class="helper-note">
+          في وضع <strong>«تلقائي عند بدء التسجيل»</strong> يظهر الهوك مع المؤثر الصوتي فور الضغط على التسجيل ثم يختفي بسلاسة بعد المدة المحددة. كما يمكنك إطلاقه في أي لحظة أثناء التسجيل عبر زر <strong>⚡ تشغيل الهوك</strong>.
+        </p>
+      </div>
+
+      <!-- 9. Pro Video Effects, Cinema LUTs & Live Motion FX -->
+      <div class="panel-card span-all">
+        <h2>
+          <span>✨ 9. تأثيرات الفيديو الإحترافية والفلاتر السينمائية (FX)</span>
+          <button type="button" id="resetFxBtn" class="btn btn-sm">↺ إعادة ضبط التأثيرات</button>
+        </h2>
+
+        <div class="control">
+          <label>الفلاتر اللونية السينمائية (Color Grading)</label>
+          <div id="fxGradeGrid" class="fx-grade-grid">
+            <button type="button" class="fx-pill active" data-fxgrade="none">🎬 طبيعي</button>
+            <button type="button" class="fx-pill" data-fxgrade="cinema_hdr">🎥 سينمائي HDR</button>
+            <button type="button" class="fx-pill" data-fxgrade="ucl_night">🌌 ليالي الأبطال</button>
+            <button type="button" class="fx-pill" data-fxgrade="golden_hour">👑 ذهبي ملكي</button>
+            <button type="button" class="fx-pill" data-fxgrade="emerald_pro">💚 بريق الملاعب</button>
+            <button type="button" class="fx-pill" data-fxgrade="teal_orange">🔥 هوليوود</button>
+            <button type="button" class="fx-pill" data-fxgrade="vivid_reels">⚡ ألوان ريلز</button>
+            <button type="button" class="fx-pill" data-fxgrade="dramatic_bw">🖤 أبيض وأسود</button>
+          </div>
+        </div>
+
+        <div class="caption-controls-grid" style="margin-top:12px;">
+          <div class="control">
+            <label>قوة الفلتر اللوني <span class="val" id="valFxIntensity">75%</span></label>
+            <input id="fxIntensitySlider" type="range" min="15" max="100" step="5" value="75" />
+          </div>
+
+          <div class="control">
+            <label>شدة الإطار السينمائي (Vignette) <span class="val" id="valFxVig">25%</span></label>
+            <input id="fxVigSlider" type="range" min="0" max="85" step="5" value="25" />
+          </div>
+
+          <div class="control">
+            <label>نص شارة البث المباشر (عند التفعيل)</label>
+            <input id="fxLiveTextInput" type="text" class="caption-text-input" value="LIVE • بث مباشر" placeholder="مثال: LIVE • تحليل مباشر" />
+          </div>
+        </div>
+
+        <div class="fx-toggles-grid" style="margin-top:10px;">
+          <label class="fx-toggle-card">
+            <input id="fxParticlesCheck" type="checkbox" />
+            <span>🌟 شرارات وجزيئات الملاعب</span>
+          </label>
+          <label class="fx-toggle-card">
+            <input id="fxLeakCheck" type="checkbox" />
+            <span>✨ توهج عدسات سينمائي (Light Leak)</span>
+          </label>
+          <label class="fx-toggle-card">
+            <input id="fxLiveBadgeCheck" type="checkbox" />
+            <span>🔴 شارة بث مباشر متحركة (LIVE)</span>
+          </label>
+          <label class="fx-toggle-card">
+            <input id="fxSpeedLinesCheck" type="checkbox" />
+            <span>⚡ خطوط حماس وسرعة (Hype Lines)</span>
+          </label>
+          <label class="fx-toggle-card">
+            <input id="fxCinemaBarsCheck" type="checkbox" />
+            <span>🎬 أشرطة سينمائية (Cinematic Bars)</span>
+          </label>
+          <label class="fx-toggle-card">
+            <input id="fxFocusCheck" type="checkbox" />
+            <span>🎯 تركيز درامي (تعتيم الخلفية وإبرازك)</span>
+          </label>
+        </div>
+
+        <p class="helper-note" style="margin-top:10px;">
+          يمكنك إطلاق <strong>🔍 نبضة زوم</strong> أو <strong>💥 اهتزاز الكاميرا</strong> أو <strong>✨ فلاش</strong> في أي لحظة مباشرة أثناء التسجيل من الأزرار السريعة أسفل شاشة المعاينة لإضافة حماس احترافي للّقطات الحاسمة.
+        </p>
+      </div>
+
+      <!-- 10. Smart Teleprompter (Invisible in Exported Video) -->
+      <div class="panel-card span-all">
+        <h2>
+          <span>📜 10. الملقّن النصي الذكي (Teleprompter — لا يظهر في الفيديو)</span>
+          <span id="tpMetaBadge" class="badge">0 كلمة • 00:00</span>
+        </h2>
+
+        <div class="seg-toggle" id="tpModeToggle">
+          <button type="button" data-tpmode="off" class="active">🚫 إخفاء الملقّن</button>
+          <button type="button" data-tpmode="auto">📜 تمرير تلقائي ناعم</button>
+          <button type="button" data-tpmode="voice">🎤 تمرير ذكي مع صوتك</button>
+        </div>
+
+        <div class="btn-row" style="margin-bottom:10px;">
+          <button type="button" class="btn btn-sm tp-template-btn" data-tptpl="madrid">👑 سكريبت ريال مدريد</button>
+          <button type="button" class="btn btn-sm tp-template-btn" data-tptpl="csc">💚 سكريبت قسنطينة CSC</button>
+          <button type="button" class="btn btn-sm tp-template-btn" data-tptpl="moc">💙 سكريبت الموك MOC</button>
+          <button type="button" class="btn btn-sm tp-template-btn" data-tptpl="general">⚽ تحليل مباراة عام</button>
+          <button type="button" id="tpInsertHookBtn" class="btn btn-sm">⚡ إدراج نص الهوك في البداية</button>
+        </div>
+
+        <div class="control">
+          <label>نص السكربت (يُحفظ تلقائيًا في جهازك)</label>
+          <textarea id="tpScriptInput" class="tp-textarea" rows="5" placeholder="اكتب هنا كلامك أو نقاط التحليل التي ستقرأها أمام الكاميرا...
+سيظهر النص في أعلى شاشة المعاينة قريبًا من الكاميرا دون أن يُحفظ في الفيديو النهائي."></textarea>
+        </div>
+
+        <div class="caption-controls-grid" style="margin-top:10px;">
+          <div class="control">
+            <label>سرعة التمرير <span class="val" id="valTpSpeed">36</span></label>
+            <input id="tpSpeedSlider" type="range" min="12" max="110" step="2" value="36" />
+          </div>
+
+          <div class="control">
+            <label>حجم خط القراءة <span class="val" id="valTpFontSize">22 px</span></label>
+            <input id="tpFontSizeSlider" type="range" min="15" max="36" step="1" value="22" />
+          </div>
+
+          <div class="control">
+            <label>شفافية خلفية الملقّن <span class="val" id="valTpOpacity">68%</span></label>
+            <input id="tpOpacitySlider" type="range" min="25" max="92" step="2" value="68" />
+          </div>
+
+          <div class="control">
+            <label>ارتفاع نافذة الملقّن <span class="val" id="valTpHeight">44%</span></label>
+            <input id="tpHeightSlider" type="range" min="24" max="72" step="2" value="44" />
+          </div>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:14px; margin-top:6px;">
+          <label class="check-row" style="margin-top:0;">
+            <input id="tpSyncRecCheck" type="checkbox" checked />
+            <span>بدء التمرير تلقائيًا من البداية عند الضغط على <strong>التسجيل</strong></span>
+          </label>
+          <label class="check-row" style="margin-top:0;">
+            <input id="tpMirrorCheck" type="checkbox" />
+            <span>عكس النص أفقيًا (للزجاج العاكس فقط)</span>
+          </label>
+        </div>
+
+        <div class="btn-row" style="margin-top:12px;">
+          <button type="button" id="tpPlayPauseBtn" class="btn btn-primary">▶ بدء التمرير الآن</button>
+          <button type="button" id="tpResetScrollBtn" class="btn">↺ العودة لأول السكربت</button>
+          <button type="button" id="tpClearScriptBtn" class="btn btn-sm">مسح النص</button>
+        </div>
+
+        <p class="helper-note">
+          في وضع <strong>«تمرير ذكي مع صوتك»</strong> يتوقف النص تلقائيًا حين تصمت لالتقاط أنفاسك ويواصل التمرير فورًا بمجرد أن تتكلم! كما يمكنك الضغط على <strong>المسافة (Space)</strong> لإيقاف/تشغيل التمرير أو <strong>الأسهم ↑↓</strong> لتعديل السرعة سريعًا.
+        </p>
+      </div>
+
+      <!-- 11. Sports Broadcast Graphics (Scoreboard + News Ticker + Lower Third) -->
+      <div class="panel-card span-all">
+        <h2>
+          <span>📺 11. غرافيك القنوات الرياضية (النتيجة • شريط الأخبار • بطاقة المقدم)</span>
+          <span id="gfxActiveBadge" class="badge">معطّل</span>
+        </h2>
+
+        <!-- 11A. Match Scoreboard -->
+        <div class="gfx-section">
+          <div class="gfx-section-head">
+            <label class="check-row" style="margin-top:0;">
+              <input id="gfxScoreCheck" type="checkbox" />
+              <strong>⚽ لوحة نتيجة المباراة (Scoreboard)</strong>
+            </label>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm gfx-match-preset" data-mpreset="madrid">👑 الكلاسيكو</button>
+              <button type="button" class="btn btn-sm gfx-match-preset" data-mpreset="derby">💚💙 ديربي قسنطينة</button>
+              <button type="button" class="btn btn-sm gfx-match-preset" data-mpreset="csc">💚 مباراة CSC</button>
+              <button type="button" class="btn btn-sm gfx-match-preset" data-mpreset="moc">💙 مباراة الموك</button>
+            </div>
+          </div>
+
+          <div class="gfx-score-grid">
+            <div class="gfx-team-box">
+              <label>الفريق الأول (يمين)</label>
+              <div class="gfx-team-row">
+                <input id="gfxColorA" type="color" value="#10b981" title="لون الفريق الأول" />
+                <input id="gfxTeamA" type="text" class="caption-text-input" value="شباب قسنطينة" />
+                <input id="gfxScoreA" type="number" min="0" max="99" value="2" class="gfx-score-num" />
+              </div>
+            </div>
+
+            <div class="gfx-team-box">
+              <label>الفريق الثاني (يسار)</label>
+              <div class="gfx-team-row">
+                <input id="gfxScoreB" type="number" min="0" max="99" value="1" class="gfx-score-num" />
+                <input id="gfxTeamB" type="text" class="caption-text-input" value="مولودية قسنطينة" />
+                <input id="gfxColorB" type="color" value="#38bdf8" title="لون الفريق الثاني" />
+              </div>
+            </div>
+          </div>
+
+          <div class="caption-controls-grid" style="margin-top:8px;">
+            <div class="control">
+              <label>توقيت / حالة المباراة</label>
+              <input id="gfxMatchTime" type="text" class="caption-text-input" value="ديربي قسنطينة • نهاية المباراة" placeholder="مثال: الشوط الثاني • 78'" />
+            </div>
+            <div class="control">
+              <label>ارتفاع لوحة النتيجة <span class="val" id="valGfxScoreY">12%</span></label>
+              <input id="gfxScoreYSlider" type="range" min="8" max="84" step="1" value="12" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 11B. Scrolling Sports News Ticker -->
+        <div class="gfx-section">
+          <div class="gfx-section-head">
+            <label class="check-row" style="margin-top:0;">
+              <input id="gfxTickerCheck" type="checkbox" />
+              <strong>📰 شريط الأخبار الرياضية المتحرك (News Ticker)</strong>
+            </label>
+          </div>
+
+          <div class="hook-editor-grid" style="margin-top:8px;">
+            <div class="control">
+              <label>شارة الشريط</label>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <input id="gfxTickerColor" type="color" value="#e11d48" title="لون شارة الأخبار" />
+                <input id="gfxTickerTag" type="text" class="caption-text-input" value="عاجل • سيرتا سبور" />
+              </div>
+            </div>
+            <div class="control">
+              <label>عناوين الأخبار المتحركة (افصل بينها بـ •)</label>
+              <input id="gfxTickerText" type="text" class="caption-text-input" value="تغطية خاصة وتحليل شامل على سيرتا سبور • آخر أخبار ريال مدريد في دوري الأبطال • متابعة حصرية لتحضيرات شباب قسنطينة ومولودية قسنطينة • شاركونا توقعاتكم في التعليقات" />
+            </div>
+          </div>
+
+          <div class="caption-controls-grid" style="margin-top:8px;">
+            <div class="control">
+              <label>سرعة حركة الشريط <span class="val" id="valGfxTickerSpeed">115</span></label>
+              <input id="gfxTickerSpeedSlider" type="range" min="45" max="240" step="5" value="115" />
+            </div>
+            <div class="control">
+              <label>ارتفاع شريط الأخبار <span class="val" id="valGfxTickerY">92%</span></label>
+              <input id="gfxTickerYSlider" type="range" min="72" max="96" step="1" value="92" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 11C. Presenter Name Card (Lower Third) -->
+        <div class="gfx-section" style="margin-bottom:0;">
+          <div class="gfx-section-head">
+            <label class="check-row" style="margin-top:0;">
+              <input id="gfxL3Check" type="checkbox" />
+              <strong>🎙️ بطاقة تعريف المقدم / عنوان الفقرة (Lower Third)</strong>
+            </label>
+            <button type="button" id="gfxL3PopBtn" class="btn btn-sm btn-primary">⚡ إظهار أنيق لـ 6 ثوانٍ</button>
+          </div>
+
+          <div class="caption-controls-grid" style="margin-top:8px;">
+            <div class="control">
+              <label>الاسم / العنوان الرئيسي</label>
+              <input id="gfxL3Title" type="text" class="caption-text-input" value="زروقي عبد الرزاق" />
+            </div>
+            <div class="control">
+              <label>الصفة / عنوان التحليل</label>
+              <input id="gfxL3Sub" type="text" class="caption-text-input" value="محلل رياضي • CIRTA SPORT" />
+            </div>
+            <div class="control">
+              <label>لون البطاقة وارتفاعها <span class="val" id="valGfxL3Y">81%</span></label>
+              <div style="display:flex; gap:8px; align-items:center;">
+                <input id="gfxL3Color" type="color" value="#e11d48" />
+                <input id="gfxL3YSlider" type="range" min="55" max="90" step="1" value="81" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 12. Smart Background Music (Auto-Ducking) & Live Sports Soundboard -->
+      <div class="panel-card span-all">
+        <h2>
+          <span>🎵 12. الموسيقى الخلفية الذكية (Auto-Ducking) ولوحة المؤثرات الصوتية</span>
+          <span id="bgmStatusBadge" class="badge">متوقفة</span>
+        </h2>
+
+        <div class="gfx-section">
+          <div class="gfx-section-head">
+            <strong>🎼 الموسيقى الخلفية (تُدمج في الفيديو وتنخفض تلقائيًا عند حديثك)</strong>
+            <div class="btn-row">
+              <button type="button" id="bgmToggleBtn" class="btn btn-sm btn-primary">▶ تشغيل الموسيقى</button>
+            </div>
+          </div>
+
+          <div class="caption-controls-grid" style="margin-top:10px;">
+            <div class="control">
+              <label>مصدر الموسيقى (ألحان بدون حقوق أو ملفك)</label>
+              <select id="bgmSourceSelect" class="styled-select">
+                <option value="tension">🎻 نبض تحليل وتكتيك هادئ (مدمج بدون حقوق)</option>
+                <option value="hype">🔥 إيقاع أخبار رياضي حماسي (مدمج بدون حقوق)</option>
+                <option value="epic">🏆 أجواء ليالي الأبطال الملكية (مدمج بدون حقوق)</option>
+                <option value="upload">📁 ملف صوتي من جهازي (MP3 / WAV)</option>
+              </select>
+            </div>
+
+            <div class="control" id="bgmUploadBox" style="display:none;">
+              <label>رفع مقطع موسيقى من جهازك</label>
+              <label class="file-label" style="padding:7px 10px;">
+                <span>🎵 اختر ملف موسيقى (MP3 / WAV / M4A)</span>
+                <input id="bgmFileInput" type="file" accept="audio/*" />
+              </label>
+              <p id="bgmFileInfo" class="helper-note">لم يتم اختيار ملف بعد.</p>
+            </div>
+
+            <div class="control">
+              <label>مستوى صوت الموسيقى <span class="val" id="valBgmVol">22%</span></label>
+              <input id="bgmVolSlider" type="range" min="0" max="80" step="2" value="22" />
+            </div>
+
+            <div class="control">
+              <label>قوة الخفض التلقائي عند كلامك <span class="val" id="valBgmDuck">65%</span></label>
+              <input id="bgmDuckSlider" type="range" min="20" max="90" step="5" value="65" />
+            </div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:14px; margin-top:6px;">
+            <label class="check-row" style="margin-top:0;">
+              <input id="bgmDuckCheck" type="checkbox" checked />
+              <span><strong>الخفض التلقائي الذكي (Auto-Ducking)</strong>: تنخفض الموسيقى فور حديثك وترتفع بهدوء عند الصمت</span>
+            </label>
+            <label class="check-row" style="margin-top:0;">
+              <input id="bgmSyncRecCheck" type="checkbox" checked />
+              <span>تشغيل/إيقاف الموسيقى تلقائيًا مع <strong>التسجيل</strong></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="gfx-section" style="margin-bottom:0;">
+          <div class="gfx-section-head">
+            <strong>🔊 لوحة المؤثرات الصوتية الرياضية اللحظية (تُسجَّل مباشرة في الفيديو)</strong>
+            <div style="display:flex; align-items:center; gap:8px; min-width:190px;">
+              <span style="font-size:0.76rem; color:var(--muted);">الصوت</span>
+              <input id="sfxVolSlider" type="range" min="20" max="100" step="5" value="60" style="flex:1;" />
+              <span class="val" id="valSfxVol" style="font-size:0.76rem;">60%</span>
+            </div>
+          </div>
+
+          <div class="sfx-board-grid" id="sfxBoardGrid">
+            <button type="button" class="sfx-pad" data-sfx="goal">⚽ هتاف هدف</button>
+            <button type="button" class="sfx-pad" data-sfx="whistle">📢 صفارة حكم</button>
+            <button type="button" class="sfx-pad" data-sfx="breaking">🚨 إنذار عاجل</button>
+            <button type="button" class="sfx-pad" data-sfx="boom">💥 ضربة سينمائية</button>
+            <button type="button" class="sfx-pad" data-sfx="whoosh">⚡ سحبة انتقال</button>
+            <button type="button" class="sfx-pad" data-sfx="applause">👏 تصفيق جمهور</button>
+            <button type="button" class="sfx-pad" data-sfx="drama">😱 لحظة درامية</button>
+            <button type="button" class="sfx-pad" data-sfx="ding">🔔 تنبيه إحصائية</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <video id="sourceVideo" playsinline style="display:none;"></video>
+  <video id="bgVideo" playsinline loop muted style="display:none;"></video>
+  <audio id="bgmAudio" loop style="display:none;"></audio>
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

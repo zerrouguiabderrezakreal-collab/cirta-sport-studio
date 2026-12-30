@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+lib/mediapipe/
+android/build/
+android/app/build/
+android/.gradle/
+android/app/src/main/assets/
+*.apk
+.DS_Store
+Thumbs.db
